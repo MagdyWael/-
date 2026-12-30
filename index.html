@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مركز أم النور التعليمي - نظام الحضور</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
+<style>
+:root{--main:#1e3a8a;--bg:#f3f5fb;--red:#c0392b;--green:#16a34a;--yellow:#f59e0b;--blue:#2563eb}
+*{box-sizing:border-box}
+body{margin:0;font-family:Tahoma,Arial,sans-serif;background:var(--bg);color:#222}
+.hidden{display:none!important}
+/* login */
+#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
+.loginBox{background:#fff;width:100%;max-width:370px;border-radius:14px;padding:24px;box-shadow:0 4px 18px #0002;text-align:center}
+.loginBox img{width:130px;height:130px;object-fit:contain}
+.loginBox h2{margin:8px 0 14px;font-size:18px;color:var(--main)}
+.tabsAuth{display:flex;gap:6px;margin-bottom:12px}
+.tabsAuth button{flex:1;padding:9px;border:none;border-radius:8px;background:#e5e7eb;cursor:pointer;font-size:14px}
+.tabsAuth button.active{background:var(--main);color:#fff}
+.loginBox input{width:100%;padding:10px;margin:6px 0;border:1px solid #ccc;border-radius:8px;font-size:15px}
+.err{color:var(--red);font-size:14px;min-height:20px;margin-top:4px}
+.ok{color:var(--green);font-size:14px;min-height:20px;margin-top:4px}
+.muted{color:#777;font-size:13px}
+/* app */
+header{background:var(--main);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px}
+header img{width:50px;height:50px;background:#fff;border-radius:50%;object-fit:contain}
+header h1{margin:0;font-size:16px;flex:1}
+header .who{font-size:13px;opacity:.9}
+nav{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:10px;background:#fff;box-shadow:0 1px 3px #0002}
+nav button{padding:8px 14px;border:none;border-radius:6px;background:#e5e7eb;cursor:pointer;font-size:14px}
+nav button.active{background:var(--main);color:#fff}
+main{max-width:1000px;margin:auto;padding:16px}
+.card{background:#fff;border-radius:10px;padding:16px;margin-bottom:16px;box-shadow:0 1px 4px #0001}
+input,select{padding:8px;border:1px solid #ccc;border-radius:6px;font-size:14px;margin:4px}
+button.btn{padding:8px 14px;border:none;border-radius:6px;background:var(--main);color:#fff;cursor:pointer;font-size:14px;margin:4px}
+button.ghost{background:#e5e7eb;color:#222}
+button.excel{background:var(--green)}
+button.danger{background:var(--red)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px;border-bottom:1px solid #eee;text-align:right;vertical-align:middle}
+th{background:#eef2ff}
+.status{display:flex;gap:4px;flex-wrap:wrap}
+.status button{padding:6px 9px;border:1px solid #ccc;background:#fff;border-radius:6px;cursor:pointer;font-size:13px}
+.status button.sel[data-s=p]{background:var(--green);color:#fff;border-color:var(--green)}
+.status button.sel[data-s=a]{background:var(--red);color:#fff;border-color:var(--red)}
+.status button.sel[data-s=l]{background:var(--yellow);color:#fff;border-color:var(--yellow)}
+.status button.sel[data-s=e]{background:var(--blue);color:#fff;border-color:var(--blue)}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.stat{flex:1;min-width:110px;background:#fff;border-radius:10px;padding:12px;text-align:center;box-shadow:0 1px 4px #0001}
+.stat b{display:block;font-size:22px;color:var(--main)}
+.low{color:var(--red);font-weight:bold}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:10px 20px;border-radius:8px;display:none;z-index:9}
+.modal{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:20;padding:12px}
+.modalBox{background:#fff;border-radius:12px;padding:16px;width:100%;max-width:420px;text-align:center}
+#scanVideo{width:100%;border-radius:8px;background:#000}
+#qrBox img{border:1px solid #eee;border-radius:8px}
+@media print{nav,.noprint{display:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ============ تسجيل الدخول / إنشاء حساب ============ -->
+<div id="login">
+  <div class="loginBox">
+    <img src="logo.png" alt="الشعار">
+    <h2>مركز أم النور التعليمي</h2>
+    <div class="tabsAuth">
+      <button id="tabLogin" class="active">تسجيل الدخول</button>
+      <button id="tabRegister">حساب جديد</button>
+    </div>
+
+    <div id="formLogin">
+      <input id="lUser" placeholder="اسم المستخدم" autocomplete="username">
+      <input id="lPass" type="password" placeholder="كلمة المرور" autocomplete="current-password">
+      <button class="btn" id="loginBtn" style="width:100%;padding:10px">دخول</button>
+      <div class="err" id="loginErr"></div>
+    </div>
+
+    <div id="formRegister" class="hidden">
+      <input id="rName" placeholder="الاسم الكامل (للعرض)">
+      <input id="rUser" placeholder="اسم المستخدم (للدخول)" autocomplete="off">
+      <input id="rPass" type="password" placeholder="كلمة المرور (6 أحرف على الأقل)" autocomplete="new-password">
+      <input id="rPass2" type="password" placeholder="تأكيد كلمة المرور" autocomplete="new-password">
+      <button class="btn" id="registerBtn" style="width:100%;padding:10px">إنشاء الحساب</button>
+      <div class="err" id="registerErr"></div>
+    </div>
+    <p class="muted">كل حساب له بياناته الخاصة ولا يرى أي مستخدم بيانات غيره.</p>
+  </div>
+</div>
+
+<!-- ============ التطبيق ============ -->
+<div id="app" class="hidden">
+  <header>
+    <img src="logo.png" alt="">
+    <h1>مركز أم النور التعليمي - نظام الحضور<div class="who" id="who"></div></h1>
+    <button class="btn ghost" id="logoutBtn">خروج</button>
+  </header>
+
+  <nav class="noprint">
+    <button class="tab active" data-tab="attend">تسجيل الحضور</button>
+    <button class="tab" data-tab="students">الطلاب</button>
+    <button class="tab" data-tab="log">سجل الحضور</button>
+    <button class="tab" data-tab="reports">التقارير</button>
+    <button class="tab" data-tab="settings">الحساب</button>
+  </nav>
+
+  <main>
+    <!-- تسجيل الحضور -->
+    <section id="attend">
+      <div class="card noprint">
+        <label>التاريخ: <input type="date" id="date"></label>
+        <label>الفصل: <select id="groupFilter"></select></label>
+        <button class="btn ghost" id="markAll">تحديد الكل حاضر</button>
+        <button class="btn" id="openScan">📷 مسح QR للحضور</button>
+      </div>
+      <div class="stats" id="todayStats"></div>
+      <div class="card">
+        <table>
+          <thead><tr><th>#</th><th>الاسم</th><th>الفصل</th><th>الحالة</th><th>وقت التسجيل</th></tr></thead>
+          <tbody id="attendBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- الطلاب -->
+    <section id="students" class="hidden">
+      <div class="card noprint">
+        <h3>إضافة طالب</h3>
+        <input id="sName" placeholder="اسم الطالب">
+        <input id="sGroup" placeholder="الفصل">
+        <input id="sPhone" placeholder="رقم ولي الأمر">
+        <button class="btn" id="addStudent">إضافة</button>
+        <button class="btn excel" id="exportNames">تحويل الأسماء إلى Excel</button>
+        <button class="btn" id="printQR">طباعة QR لكل الطلاب</button>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr><th>#</th><th>الاسم</th><th>الفصل</th><th>ولي الأمر</th><th></th></tr></thead>
+          <tbody id="studentsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- سجل الحضور -->
+    <section id="log" class="hidden">
+      <div class="card noprint">
+        <label>الشهر: <input type="month" id="logMonth"></label>
+        <label>الفصل: <select id="logGroup"></select></label>
+        <button class="btn excel" id="exportLog">تصدير سجل الشهر إلى Excel</button>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr><th>الاسم</th><th>الفصل</th><th>الشهر</th><th>اليوم</th><th>التاريخ</th><th>الساعة</th><th>الدقيقة</th><th>الحالة</th></tr></thead>
+          <tbody id="logBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- التقارير -->
+    <section id="reports" class="hidden">
+      <div class="card noprint">
+        <label>الشهر: <input type="month" id="repMonth"></label>
+        <label>الفصل: <select id="repGroup"></select></label>
+        <button class="btn excel" id="exportSummary">تصدير الملخص إلى Excel</button>
+        <button class="btn ghost" onclick="window.print()">طباعة</button>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr><th>الاسم</th><th>الفصل</th><th>حاضر</th><th>غائب</th><th>متأخر</th><th>بعذر</th><th>نسبة الحضور</th></tr></thead>
+          <tbody id="repBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- الحساب -->
+    <section id="settings" class="hidden">
+      <div class="card">
+        <h3>تغيير كلمة المرور</h3>
+        <input id="oldPass" type="password" placeholder="كلمة المرور الحالية">
+        <input id="newPass" type="password" placeholder="كلمة المرور الجديدة (6 أحرف على الأقل)">
+        <button class="btn" id="changePass">حفظ</button>
+      </div>
+      <div class="card">
+        <button class="btn danger" id="clearAll">مسح كل سجلات الحضور لهذا الحساب</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- نافذة عرض QR لطالب -->
+<div class="modal hidden" id="qrModal">
+  <div class="modalBox">
+    <h3 id="qrName"></h3>
+    <div id="qrBox"></div>
+    <p class="muted">يحمل الرمز معرّف الطالب فقط، ويُستخدم للمسح عند تسجيل الحضور.</p>
+    <a id="qrDownload" class="btn excel" download="qr.png" style="text-decoration:none;display:inline-block">تحميل PNG</a>
+    <button class="btn ghost" id="qrClose">إغلاق</button>
+  </div>
+</div>
+
+<!-- نافذة مسح QR للحضور -->
+<div class="modal hidden" id="scanModal">
+  <div class="modalBox">
+    <h3>مسح QR للحضور</h3>
+    <video id="scanVideo" playsinline muted></video>
+    <canvas id="scanCanvas" style="display:none"></canvas>
+    <p id="scanMsg" class="muted">وجّهي الكاميرا نحو رمز الطالب</p>
+    <p class="muted">أو ارفعي صورة الرمز:</p>
+    <input type="file" id="qrFile" accept="image/*">
+    <div><button class="btn ghost" id="scanClose">إغلاق</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const ACCOUNTS_KEY = 'umalnoor_accounts';
+const dataKey = u => 'umalnoor_data_' + u;
+const SESSION_KEY = 'umalnoor_session_user';
+const LABELS = {p:'حاضر', a:'غائب', l:'متأخر', e:'بعذر'};
+const DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+
+let accounts = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || '{}');
+let currentUser = null;
+let db = {students:[], logs:[]};
+
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2,'0');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+const toast = msg => { const t=$('toast'); t.textContent=msg; t.style.display='block'; setTimeout(()=>t.style.display='none',1800); };
+const groups = () => [...new Set(db.students.map(s => s.group).filter(Boolean))].sort();
+const inGroup = (s, g) => !g || s.group === g;
+
+function saveAccounts(){ localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts)); }
+function saveData(){ if(currentUser) localStorage.setItem(dataKey(currentUser), JSON.stringify(db)); }
+
+/* تجزئة كلمة المرور مع اسم المستخدم كملح */
+async function hashPw(username, pw){
+  const bytes = new TextEncoder().encode('umalnoor|' + username + '|' + pw);
+  if(window.crypto && crypto.subtle){
+    const buf = await crypto.subtle.digest('SHA-256', bytes);
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2,'0')).join('');
+  }
+  return 'plain:' + pw;
+}
+
+/* ---------- التبديل بين الدخول والتسجيل ---------- */
+$('tabLogin').onclick = () => switchAuth('login');
+$('tabRegister').onclick = () => switchAuth('register');
+function switchAuth(which){
+  $('tabLogin').classList.toggle('active', which==='login');
+  $('tabRegister').classList.toggle('active', which==='register');
+  $('formLogin').classList.toggle('hidden', which!=='login');
+  $('formRegister').classList.toggle('hidden', which!=='register');
+}
+
+/* ---------- إنشاء حساب ---------- */
+$('registerBtn').onclick = async () => {
+  const name = $('rName').value.trim();
+  const u = $('rUser').value.trim().toLowerCase();
+  const p = $('rPass').value, p2 = $('rPass2').value;
+  const err = $('registerErr');
+  if(!name || !u || !p) return err.textContent = 'أكملي جميع الحقول';
+  if(!/^[a-z0-9_.]{3,}$/.test(u)) return err.textContent = 'اسم المستخدم: إنجليزي أو أرقام فقط، 3 أحرف على الأقل';
+  if(p.length < 6) return err.textContent = 'كلمة المرور 6 أحرف على الأقل';
+  if(p !== p2) return err.textContent = 'كلمتا المرور غير متطابقتين';
+  if(accounts[u]) return err.textContent = 'اسم المستخدم مستخدم مسبقاً';
+
+  accounts[u] = { name, hash: await hashPw(u, p) };
+  saveAccounts();
+  localStorage.setItem(dataKey(u), JSON.stringify({students:[], logs:[]}));
+  err.textContent = '';
+  openApp(u);
+};
+
+/* ---------- تسجيل الدخول ---------- */
+async function login(){
+  const u = $('lUser').value.trim().toLowerCase();
+  const p = $('lPass').value;
+  const acc = accounts[u];
+  if(!acc || acc.hash !== await hashPw(u, p)){
+    $('loginErr').textContent = 'اسم المستخدم أو كلمة المرور غير صحيحة';
+    $('lPass').value = '';
+    return;
+  }
+  $('loginErr').textContent = '';
+  sessionStorage.setItem(SESSION_KEY, u);
+  openApp(u);
+}
+$('loginBtn').onclick = login;
+$('lPass').addEventListener('keydown', e => { if(e.key==='Enter') login(); });
+
+/* ---------- فتح التطبيق لحساب محدد ---------- */
+function openApp(u){
+  currentUser = u;
+  db = JSON.parse(localStorage.getItem(dataKey(u)) || 'null') || {students:[], logs:[]};
+  $('who').textContent = 'الحساب: ' + accounts[u].name + ' (' + u + ')';
+  $('login').classList.add('hidden');
+  $('app').classList.remove('hidden');
+  if(!$('date').value){
+    $('date').value = todayISO();
+    $('logMonth').value = todayISO().slice(0,7);
+    $('repMonth').value = todayISO().slice(0,7);
+  }
+  refreshAll();
+}
+
+function logout(){
+  sessionStorage.removeItem(SESSION_KEY);
+  currentUser = null;
+  db = {students:[], logs:[]};
+  $('app').classList.add('hidden');
+  $('login').classList.remove('hidden');
+  $('lPass').value = '';
+  $('loginErr').textContent = '';
+}
+$('logoutBtn').onclick = logout;
+
+/* ---------- القوائم ---------- */
+function fillGroups(){
+  const opts = '<option value="">كل الفصول</option>' + groups().map(g => `<option>${esc(g)}</option>`).join('');
+  ['groupFilter','logGroup','repGroup'].forEach(id => $(id).innerHTML = opts);
+}
+
+/* ---------- تسجيل الحضور ---------- */
+function todaysMap(date){
+  const m = {};
+  db.logs.filter(l => l.date === date).forEach(l => m[l.sid] = l);
+  return m;
+}
+
+function renderAttend(){
+  const date = $('date').value;
+  const g = $('groupFilter').value;
+  const map = todaysMap(date);
+  const list = db.students.filter(s => inGroup(s, g));
+
+  $('attendBody').innerHTML = list.map((s,i) => {
+    const rec = map[s.id];
+    return `<tr>
+      <td>${i+1}</td><td>${esc(s.name)}</td><td>${esc(s.group)}</td>
+      <td><div class="status" data-id="${s.id}">
+        ${['p','a','l','e'].map(k => `<button data-s="${k}" class="${rec && rec.status===k?'sel':''}">${LABELS[k]}</button>`).join('')}
+      </div></td>
+      <td>${rec ? esc(rec.time) : '-'}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="5" class="muted">لا يوجد طلاب. أضيفي طلاباً من تبويب الطلاب.</td></tr>';
+
+  const c = {p:0,a:0,l:0,e:0};
+  list.forEach(s => { if(map[s.id]) c[map[s.id].status]++; });
+  $('todayStats').innerHTML = `
+    <div class="stat"><b>${list.length}</b>الإجمالي</div>
+    <div class="stat"><b>${c.p}</b>حاضر</div>
+    <div class="stat"><b>${c.a}</b>غائب</div>
+    <div class="stat"><b>${c.l}</b>متأخر</div>
+    <div class="stat"><b>${c.e}</b>بعذر</div>`;
+}
+
+function makeLog(s, date, status){
+  const now = new Date();
+  const [y, mo, d] = date.split('-').map(Number);
+  return {
+    sid: s.id, name: s.name, group: s.group,
+    month: `${y}-${pad(mo)}`,
+    day: DAYS[new Date(y, mo-1, d).getDay()],
+    date,
+    hour: pad(now.getHours()),
+    minute: pad(now.getMinutes()),
+    time: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
+    status,
+    stamp: now.toISOString()
+  };
+}
+
+function markStudent(sid, status){
+  const date = $('date').value;
+  if(!date) return toast('اختاري التاريخ أولاً');
+  const s = db.students.find(x => x.id === sid);
+  db.logs = db.logs.filter(l => !(l.sid === sid && l.date === date));
+  db.logs.push(makeLog(s, date, status));
+  saveData(); renderAttend();
+}
+
+$('attendBody').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-s]');
+  if(!btn) return;
+  markStudent(btn.parentElement.dataset.id, btn.dataset.s);
+});
+
+$('markAll').onclick = () => {
+  const date = $('date').value;
+  if(!date) return toast('اختاري التاريخ أولاً');
+  db.students.filter(s => inGroup(s, $('groupFilter').value)).forEach(s => {
+    db.logs = db.logs.filter(l => !(l.sid === s.id && l.date === date));
+    db.logs.push(makeLog(s, date, 'p'));
+  });
+  saveData(); renderAttend(); toast('تم تسجيل الكل حاضر ✓');
+};
+
+$('date').onchange = renderAttend;
+$('groupFilter').onchange = renderAttend;
+
+/* ---------- الطلاب ---------- */
+function renderStudents(){
+  $('studentsBody').innerHTML = db.students.map((s,i) => `
+    <tr><td>${i+1}</td><td>${esc(s.name)}</td><td>${esc(s.group)}</td><td>${esc(s.phone)}</td>
+    <td><button class="btn ghost" data-qr="${s.id}">QR</button> <button class="btn danger" data-del="${s.id}">حذف</button></td></tr>`).join('')
+    || '<tr><td colspan="5" class="muted">لا يوجد طلاب بعد</td></tr>';
+}
+
+$('addStudent').onclick = () => {
+  const name = $('sName').value.trim();
+  if(!name) return toast('أدخلي اسم الطالب');
+  db.students.push({
+    id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2,6),
+    name, group: $('sGroup').value.trim(), phone: $('sPhone').value.trim()
+  });
+  saveData();
+  ['sName','sGroup','sPhone'].forEach(id => $(id).value = '');
+  refreshAll(); toast('تمت الإضافة ✓');
+};
+
+$('studentsBody').addEventListener('click', e => {
+  const id = e.target.dataset.del;
+  if(!id) return;
+  const s = db.students.find(x => x.id === id);
+  if(!confirm(`حذف الطالب "${s.name}" وكل سجلاته؟`)) return;
+  db.students = db.students.filter(x => x.id !== id);
+  db.logs = db.logs.filter(l => l.sid !== id);
+  saveData(); refreshAll(); toast('تم الحذف');
+});
+
+$('exportNames').onclick = () => {
+  if(!db.students.length) return toast('لا يوجد طلاب للتصدير');
+  const rows = [['#','اسم الطالب','الفصل','رقم ولي الأمر'],
+    ...db.students.map((s,i) => [i+1, s.name, s.group, s.phone])];
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [{wch:5},{wch:30},{wch:15},{wch:18}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'الأسماء');
+  XLSX.writeFile(wb, 'اسماء_الطلاب.xlsx');
+};
+
+/* ---------- سجل الحضور ---------- */
+function sortedLogs(month, g){
+  return db.logs
+    .filter(l => (!month || l.month === month) && (!g || l.group === g))
+    .sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+}
+
+function renderLog(){
+  const rows = sortedLogs($('logMonth').value, $('logGroup').value);
+  $('logBody').innerHTML = rows.map(l => `<tr>
+    <td>${esc(l.name)}</td><td>${esc(l.group)}</td><td>${esc(l.month)}</td><td>${esc(l.day)}</td>
+    <td>${esc(l.date)}</td><td>${esc(l.hour)}</td><td>${esc(l.minute)}</td><td>${LABELS[l.status]}</td>
+  </tr>`).join('') || '<tr><td colspan="8" class="muted">لا توجد سجلات لهذه الفترة</td></tr>';
+}
+
+$('exportLog').onclick = () => {
+  const month = $('logMonth').value;
+  const logs = sortedLogs(month, $('logGroup').value);
+  if(!logs.length) return toast('لا توجد سجلات للتصدير');
+  const rows = [['الاسم','الفصل','الشهر','اليوم','التاريخ','الساعة','الدقيقة','الحالة'],
+    ...logs.map(l => [l.name, l.group, l.month, l.day, l.date, l.hour, l.minute, LABELS[l.status]])];
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [{wch:28},{wch:14},{wch:10},{wch:12},{wch:12},{wch:8},{wch:8},{wch:10}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'سجل الحضور');
+  XLSX.writeFile(wb, `سجل_الحضور_${month || 'كامل'}.xlsx`);
+};
+
+/* ---------- التقارير ---------- */
+function summary(month, g){
+  return db.students.filter(s => inGroup(s, g)).map(s => {
+    const c = {p:0,a:0,l:0,e:0};
+    db.logs.filter(l => l.sid === s.id && (!month || l.month === month)).forEach(l => c[l.status]++);
+    const total = c.p + c.a + c.l + c.e;
+    const rate = total ? Math.round(((c.p + c.l + c.e) / total) * 100) : null;
+    return {s, ...c, total, rate};
+  });
+}
+
+function renderReports(){
+  $('repBody').innerHTML = summary($('repMonth').value, $('repGroup').value).map(r => `<tr>
+    <td>${esc(r.s.name)}</td><td>${esc(r.s.group)}</td>
+    <td>${r.p}</td><td>${r.a}</td><td>${r.l}</td><td>${r.e}</td>
+    <td class="${r.rate!==null && r.rate<75?'low':''}">${r.rate===null?'-':r.rate+'%'}</td>
+  </tr>`).join('') || '<tr><td colspan="7" class="muted">لا توجد بيانات</td></tr>';
+}
+
+$('exportSummary').onclick = () => {
+  const month = $('repMonth').value;
+  const rows = [['الاسم','الفصل','حاضر','غائب','متأخر','بعذر','نسبة الحضور'],
+    ...summary(month, $('repGroup').value).map(r => [r.s.name, r.s.group, r.p, r.a, r.l, r.e, r.rate===null?'-':r.rate+'%'])];
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [{wch:28},{wch:14},{wch:8},{wch:8},{wch:8},{wch:8},{wch:14}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'ملخص');
+  XLSX.writeFile(wb, `ملخص_الحضور_${month || 'كامل'}.xlsx`);
+};
+
+/* ---------- الحساب ---------- */
+$('changePass').onclick = async () => {
+  const oldP = $('oldPass').value, newP = $('newPass').value;
+  if(accounts[currentUser].hash !== await hashPw(currentUser, oldP)) return toast('كلمة المرور الحالية غير صحيحة');
+  if(newP.length < 6) return toast('الجديدة 6 أحرف على الأقل');
+  accounts[currentUser].hash = await hashPw(currentUser, newP);
+  saveAccounts();
+  $('oldPass').value = ''; $('newPass').value = '';
+  toast('تم تغيير كلمة المرور ✓');
+};
+
+$('clearAll').onclick = () => {
+  if(!confirm('سيتم مسح كل سجلات الحضور لهذا الحساب (الطلاب يبقون). متأكدة؟')) return;
+  db.logs = []; saveData(); refreshAll(); toast('تم المسح');
+};
+
+/* ---------- التنقل ---------- */
+document.querySelectorAll('.tab').forEach(btn => btn.onclick = () => {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn));
+  ['attend','students','log','reports','settings'].forEach(id => $(id).classList.toggle('hidden', id !== btn.dataset.tab));
+  refreshAll();
+});
+
+function refreshAll(){
+  fillGroups();
+  renderAttend(); renderStudents(); renderLog(); renderReports();
+}
+
+$('logMonth').onchange = renderLog;
+$('logGroup').onchange = renderLog;
+$('repMonth').onchange = renderReports;
+$('repGroup').onchange = renderReports;
+
+/* ---------- QR: التوليد والطباعة ---------- */
+const QR_PREFIX = 'UMN|';
+
+function qrDataURL(studentId){
+  const qr = qrcode(0, 'M');
+  qr.addData(QR_PREFIX + studentId);
+  qr.make();
+  return qr.createDataURL(8, 4);
+}
+
+function showQR(s){
+  const url = qrDataURL(s.id);
+  $('qrName').textContent = s.name + (s.group ? ' - ' + s.group : '');
+  $('qrBox').innerHTML = `<img src="${url}" width="220" alt="QR">`;
+  $('qrDownload').href = url;
+  $('qrDownload').download = 'QR_' + s.name + '.png';
+  $('qrModal').classList.remove('hidden');
+}
+$('qrClose').onclick = () => $('qrModal').classList.add('hidden');
+
+$('studentsBody').addEventListener('click', e => {
+  const id = e.target.dataset.qr;
+  if(!id) return;
+  showQR(db.students.find(x => x.id === id));
+});
+
+$('printQR').onclick = () => {
+  if(!db.students.length) return toast('لا يوجد طلاب');
+  const cards = db.students.map(s => `
+    <div class="c"><img src="${qrDataURL(s.id)}" width="130">
+    <div class="n">${esc(s.name)}</div><div class="g">${esc(s.group)}</div></div>`).join('');
+  const w = window.open('', '_blank');
+  if(!w) return toast('اسمحي للنوافذ المنبثقة لطباعة الرموز');
+  w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8">
+    <title>رموز QR للطلاب</title><style>
+    body{font-family:Tahoma,Arial,sans-serif;margin:10px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+    .c{border:1px dashed #999;border-radius:8px;padding:8px;text-align:center;page-break-inside:avoid}
+    .n{font-weight:bold;margin-top:4px}.g{font-size:12px;color:#555}
+    </style></head><body><div class="grid">${cards}</div>
+    <script>window.onload=()=>window.print();<\/script></body></html>`);
+  w.document.close();
+};
+
+/* ---------- QR: المسح لتسجيل الحضور ---------- */
+let scanStream = null, scanRaf = null, lastCode = '', lastCodeTime = 0;
+
+function scanMsg(text){ $('scanMsg').textContent = text; }
+
+function handleQR(text){
+  const now = Date.now();
+  if(text === lastCode && now - lastCodeTime < 2500) return;
+  lastCode = text; lastCodeTime = now;
+
+  if(!text.startsWith(QR_PREFIX)) return scanMsg('هذا الرمز ليس رمز طالب');
+  const sid = text.slice(QR_PREFIX.length);
+  const s = db.students.find(x => x.id === sid);
+  if(!s) return scanMsg('الطالب غير موجود في هذا الحساب');
+
+  const date = $('date').value;
+  if(!date) return scanMsg('اختاري التاريخ أولاً');
+  const already = db.logs.find(l => l.sid === sid && l.date === date && l.status === 'p');
+  if(already) return scanMsg('✓ ' + s.name + ' مسجّل حضوره مسبقاً');
+
+  markStudent(sid, 'p');
+  scanMsg('✓ تم تسجيل حضور: ' + s.name);
+}
+
+async function startScan(){
+  $('scanModal').classList.remove('hidden');
+  scanMsg('وجّهي الكاميرا نحو رمز الطالب');
+  const video = $('scanVideo');
+  try{
+    scanStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    video.srcObject = scanStream;
+    await video.play();
+    scanLoop();
+  }catch(err){
+    scanMsg('تعذر فتح الكاميرا. استخدمي زر رفع صورة الرمز بالأسفل.');
+  }
+}
+
+function scanLoop(){
+  const video = $('scanVideo'), c = $('scanCanvas');
+  if(video.readyState === video.HAVE_ENOUGH_DATA){
+    c.width = video.videoWidth; c.height = video.videoHeight;
+    const ctx = c.getContext('2d', {willReadFrequently:true});
+    ctx.drawImage(video, 0, 0, c.width, c.height);
+    const img = ctx.getImageData(0, 0, c.width, c.height);
+    const code = jsQR(img.data, c.width, c.height, {inversionAttempts:'dontInvert'});
+    if(code) handleQR(code.data);
+  }
+  scanRaf = requestAnimationFrame(scanLoop);
+}
+
+function stopScan(){
+  cancelAnimationFrame(scanRaf);
+  if(scanStream) scanStream.getTracks().forEach(t => t.stop());
+  scanStream = null;
+  $('scanVideo').srcObject = null;
+  $('scanModal').classList.add('hidden');
+}
+
+$('openScan').onclick = startScan;
+$('scanClose').onclick = stopScan;
+
+$('qrFile').onchange = e => {
+  const file = e.target.files[0];
+  if(!file) return;
+  const img = new Image();
+  img.onload = () => {
+    const c = $('scanCanvas');
+    c.width = img.width; c.height = img.height;
+    const ctx = c.getContext('2d', {willReadFrequently:true});
+    ctx.drawImage(img, 0, 0);
+    const data = ctx.getImageData(0, 0, c.width, c.height);
+    const code = jsQR(data.data, c.width, c.height);
+    if(code){ lastCode = ''; handleQR(code.data); }
+    else scanMsg('لم يتم العثور على رمز QR في الصورة');
+    e.target.value = '';
+  };
+  img.src = URL.createObjectURL(file);
+};
+
+/* جلسة مفتوحة سابقاً في نفس المتصفح */
+const savedUser = sessionStorage.getItem(SESSION_KEY);
+if(savedUser && accounts[savedUser]) openApp(savedUser);
+</script>
+</body>
+</html>
